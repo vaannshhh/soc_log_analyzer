@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOC Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <h1 class="logo">🛡️ SOC</h1>
+            <nav>
+                <ul>
+                    <a href="/" style="text-decoration: none; color: inherit;"><li class="active">Real-Time Dashboard</li></a>
+                    <a href="/threat-intel" style="text-decoration: none; color: inherit;"><li>Threat Intel</li></a>
+                    <a href="/logs" style="text-decoration: none; color: inherit;"><li>Raw Logs Stream</li></a>
+                    <a href="/chain" style="text-decoration: none; color: inherit;"><li> Log Chain Audit</li></a>
+                    <a href="/rag" style="text-decoration: none; color: inherit;"><li> RAG (Retrieval-Augmented Generation)</li></a>
+                </ul>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Engine: <span class="badge alive">ONLINE</span></p>
+                <a href="/api/report/csv" class="btn btn-outline" download> Export Incident Report</a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-nav">
+                <h2>Security Operations Center</h2>
+                <div class="user-profile">Analyst View</div>
+            </header>
+
+            <!-- Upload Section -->
+            <section class="upload-section glass-panel" style="padding: 24px; margin-bottom: 32px; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <h3 style="margin-bottom: 8px;">Log Ingestion Engine</h3>
+                    <p style="color: var(--text-muted); font-size: 0.875rem;">Upload structured Network Logs (.csv) or Unstructured Text Logs (.txt) for immediate Rule analysis.</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <input type="file" id="logFileUpload" accept=".csv,.txt" style="color: var(--text-muted);">
+                    <button id="uploadBtn" class="btn btn-outline" style="margin-top: 0; padding: 8px 16px;">Analyze File</button>
+                    <button id="clearBtn" class="btn btn-outline" style="margin-top: 0; padding: 8px 16px; border-color: var(--critical); color: var(--critical);">Clear Logs</button>
+                    <span id="uploadStatus" style="color: var(--text-muted); font-size: 0.875rem;">Waiting for file...</span>
+                </div>
+            </section>
+
+            <!-- Tamper Alert Banner (hidden by default, shown if chain is compromised) -->
+            <div id="tamper-alert-banner" style="display:none; background: linear-gradient(135deg, rgba(239,68,68,0.18) 0%, rgba(239,68,68,0.04) 100%); border: 1px solid #ef4444; border-radius: 12px; padding: 16px 22px; margin-bottom: 28px; display: none; align-items: center; gap: 16px; animation: pulse-red 2s infinite;">
+                <span style="font-size:1.8rem;"></span>
+                <div>
+                    <h4 style="color:#ef4444; margin: 0 0 4px; font-size:0.95rem; text-transform:uppercase; letter-spacing:0.05em;"> CRITICAL — Honeypot Log Chain TAMPERED</h4>
+                    <p style="margin:0; color:var(--text-muted); font-size:0.82rem;">Log chain integrity has been compromised. Logs may have been modified or deleted. <a href="/chain" style="color:#ef4444; text-decoration:underline;">View Chain Audit →</a></p>
+                </div>
+            </div>
+
+            <!-- Chain Status Mini-Card -->
+            <div id="chain-status-card" style="display:flex; align-items:center; gap:12px; background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.25); border-radius:10px; padding: 12px 18px; margin-bottom: 28px;">
+                <span style="font-size:1.2rem;"></span>
+                <div style="flex:1;">
+                    <span style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em;">Tamper-Evident Chain</span>
+                    <div style="font-size:0.82rem; color:#10b981; font-weight:600;" id="chain-status-text">Initializing…</div>
+                </div>
+                <a href="/chain" style="font-size:0.78rem; color:#6366f1; text-decoration:none; font-weight:600; white-space:nowrap;">Open Audit →</a>
+            </div>
+
+            <!-- Metrics Row -->
+            <section class="metrics-grid">
+                <div class="metric-card glass-panel highlight-border">
+                    <h3>Logs Analyzed</h3>
+                    <p class="metric-value" id="val-total-logs">0</p>
+                </div>
+                <div class="metric-card glass-panel threat-critical">
+                    <h3>Critical Threats</h3>
+                    <p class="metric-value" id="val-critical">0</p>
+                </div>
+                <div class="metric-card glass-panel threat-high">
+                    <h3>High Severity</h3>
+                    <p class="metric-value" id="val-high">0</p>
+                </div>
+                <div class="metric-card glass-panel threat-medium">
+                    <h3>Med / Low Events</h3>
+                    <p class="metric-value" id="val-med-low">0</p>
+                </div>
+            </section>
+
+            <!-- Charts Row -->
+            <section class="charts-grid">
+                <div class="chart-container glass-panel">
+                    <h3>Threat Types Detected</h3>
+                    <canvas id="attackTypeChart"></canvas>
+                </div>
+                <div class="alerts-list glass-panel">
+                    <h3>Recent Alerts Log</h3>
+                    <div class="table-wrapper">
+                        <table id="alertsTable">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Source IP</th>
+                                    <th>Log ID</th>
+                                    <th>Attack Type</th>
+                                    <th>Severity</th>
+                                    <th>Suggested Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alerts-tbody">
+                                <!-- Alerts JS injection -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

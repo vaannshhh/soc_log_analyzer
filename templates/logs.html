@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOC - Raw Logs</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <h1 class="logo">🛡️ SOC</h1>
+            <nav>
+                <ul>
+                    <a href="/" style="text-decoration: none; color: inherit;"><li>Real-Time Dashboard</li></a>
+                    <a href="/threat-intel" style="text-decoration: none; color: inherit;"><li>Threat Intel</li></a>
+                    <a href="/logs" style="text-decoration: none; color: inherit;"><li class="active">Raw Logs Stream</li></a>
+                </ul>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Engine: <span class="badge alive">ONLINE</span></p>
+                <a href="/api/report/csv" class="btn btn-outline" download> Export Incident Report</a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-nav">
+                <h2>Raw Log Ingestion Stream</h2>
+                <div class="user-profile">Analyst View</div>
+            </header>
+
+            <section class="glass-panel" style="padding: 24px; margin-bottom: 24px;">
+                <h3 style="margin-bottom: 8px;">Unfiltered Event Log</h3>
+                <p style="color: var(--text-muted); font-size: 0.875rem;">This stream displays all incoming events regardless of rule anomaly results. This represents the last 200 items in your "Logs Analyzed" KPI globally mapping structural inputs to our SIEM definitions.</p>
+            </section>
+
+            <!-- Expanded Log Table -->
+            <div class="alerts-section glass-panel" style="flex: 1; display: flex; flex-direction: column;">
+                <div class="section-header">
+                    <h3>Raw Event Stream (Most Recent First)</h3>
+                </div>
+                <div class="table-container" style="flex: 1; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Timestamp</th>
+                                <th>Source IP</th>
+                                <th>Format / Component</th>
+                                <th>Log Payload</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in logs %}
+                            <tr>
+                                <td style="font-family: monospace; color: var(--accent); font-weight: bold;">{{ log.log_id }}</td>
+                                <td style="white-space: nowrap; color: var(--text-muted);">{{ log.timestamp }}</td>
+                                <td style="font-family: monospace; color: var(--low);">{{ log.source_ip }}</td>
+                                <td>{{ log.log_type }}</td>
+                                <td style="font-family: monospace; font-size: 0.85rem; color: #94a3b8;">{{ log.raw_log }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 32px 0;">No logs have been ingested yet. Waiting for traffic...</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

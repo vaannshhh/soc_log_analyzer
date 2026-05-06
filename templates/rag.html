@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retrieval-Augmented Generation - SOC Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 140px);
+        }
+        #chatBox {
+            flex: 1;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .chat-input-area {
+            display: flex;
+            gap: 12px;
+        }
+        .chat-input-area input {
+            flex: 1;
+            padding: 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.05);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+        }
+        .chat-input-area button {
+            padding: 16px 32px;
+            background: #6366f1;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <h1 class="logo">🛡️ SOC</h1>
+            <nav>
+                <ul>
+                    <a href="/" style="text-decoration: none; color: inherit;"><li>Real-Time Dashboard</li></a>
+                    <a href="/threat-intel" style="text-decoration: none; color: inherit;"><li>Threat Intel</li></a>
+                    <a href="/logs" style="text-decoration: none; color: inherit;"><li>Raw Logs Stream</li></a>
+                    <a href="/chain" style="text-decoration: none; color: inherit;"><li> Log Chain Audit</li></a>
+                    <a href="/rag" style="text-decoration: none; color: inherit;"><li class="active"> RAG (Retrieval-Augmented Generation)</li></a>
+                </ul>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Engine: <span class="badge alive">ONLINE</span></p>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-nav">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <h2>SOC AI Analyst Assistant (RAG)</h2>
+                    <button id="aiClearBtn" class="btn btn-outline" style="margin-top: 0; padding: 6px 12px; border-color: var(--critical); color: var(--critical); font-size: 0.8rem;"> Clear Chat</button>
+                </div>
+                <div class="user-profile">Analyst View</div>
+            </header>
+
+            <section class="glass-panel chat-container" style="padding: 24px;">
+                <div id="chatBox">
+                    <!-- JS will populate chat history here -->
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="aiQueryInput" placeholder="Ask about recent alerts, IPs, or anomalies...">
+                    <button id="aiAskBtn" class="btn">Ask AI</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

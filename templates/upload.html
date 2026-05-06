@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log Upload — SOC Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .upload-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 36px;
+            max-width: 680px;
+            margin: 0 auto;
+        }
+        .upload-card h2 { font-size: 1.3rem; margin-bottom: 6px; }
+        .upload-card p  { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 28px; line-height: 1.6; }
+
+        .drop-zone {
+            border: 2px dashed rgba(99,102,241,0.4);
+            border-radius: 12px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(99,102,241,0.03);
+            position: relative;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #6366f1;
+            background: rgba(99,102,241,0.08);
+        }
+        .drop-zone input[type="file"] {
+            position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+        }
+        .drop-icon { font-size: 2.8rem; margin-bottom: 12px; }
+        .drop-text { font-size: 0.9rem; color: var(--text-muted); }
+        .drop-text strong { color: #6366f1; }
+        .drop-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 6px; }
+
+        .file-chosen {
+            margin-top: 14px;
+            padding: 10px 14px;
+            background: rgba(99,102,241,0.1);
+            border: 1px solid rgba(99,102,241,0.25);
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: #818cf8;
+            display: none;
+        }
+
+        .btn-upload {
+            margin-top: 20px;
+            width: 100%;
+            padding: 13px;
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: opacity 0.2s, transform 0.15s;
+            box-shadow: 0 4px 20px rgba(99,102,241,0.3);
+        }
+        .btn-upload:hover    { opacity: 0.88; transform: translateY(-1px); }
+        .btn-upload:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .status-box {
+            display: none;
+            margin-top: 20px;
+            padding: 14px 18px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            animation: fadeIn 0.3s ease;
+        }
+        .status-box.ok  { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); color: #6ee7b7; }
+        .status-box.err { background: rgba(239,68,68,0.1);  border: 1px solid rgba(239,68,68,0.3);  color: #fca5a5; }
+        .status-box.loading { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2); color: #a5b4fc; }
+
+        .progress-bar-wrap {
+            height: 4px; background: rgba(255,255,255,0.06);
+            border-radius: 2px; margin-top: 16px; overflow: hidden; display: none;
+        }
+        .progress-bar {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, #6366f1, #818cf8);
+            border-radius: 2px;
+            transition: width 0.4s ease;
+        }
+
+        .user-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.25);
+            border-radius: 20px; padding: 4px 12px;
+            font-size: 0.75rem; color: #a5b4fc;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar glass-panel">
+        <h1 class="logo">🛡️ SOC</h1>
+        <nav>
+            <ul>
+                <a href="/"           style="text-decoration:none;color:inherit;"><li>Real-Time Dashboard</li></a>
+                <a href="/threat-intel" style="text-decoration:none;color:inherit;"><li>Threat Intel</li></a>
+                <a href="/logs"       style="text-decoration:none;color:inherit;"><li>Raw Logs Stream</li></a>
+                <a href="/chain"      style="text-decoration:none;color:inherit;"><li> Log Chain Audit</li></a>
+                <a href="/upload"     style="text-decoration:none;color:inherit;"><li class="active"> Upload Logs</li></a>
+                <a href="/search"     style="text-decoration:none;color:inherit;"><li> Search Alerts</li></a>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>Signed in as <span class="user-chip"> {{ username }} <span style="opacity:.5;">|</span> {{ role }}</span></p>
+            <a href="/logout" style="display:block;margin-top:10px;font-size:0.78rem;color:var(--text-muted);text-decoration:none;"> Sign Out</a>
+        </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+        <header class="top-nav">
+            <h2>Log Ingestion Engine</h2>
+            <div class="user-profile">{{ role | capitalize }} View</div>
+        </header>
+
+        <div class="upload-card glass-panel">
+            <h2> Upload Log File</h2>
+            <p>Upload structured network logs <strong>(.csv)</strong> or unstructured text logs <strong>(.txt)</strong> for immediate rule-engine analysis. Matched threats are auto-flagged and critical IPs are auto-blocked.</p>
+
+            <div class="drop-zone" id="dropZone">
+                <input type="file" id="logFile" accept=".csv,.txt">
+                <div class="drop-icon"></div>
+                <div class="drop-text">Drop your log file here or <strong>browse</strong></div>
+                <div class="drop-hint">Supported: .csv (structured flows) · .txt (raw text logs)</div>
+            </div>
+
+            <div class="file-chosen" id="fileChosen"> <span id="fileName"></span></div>
+
+            <div class="progress-bar-wrap" id="progressWrap">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <button class="btn-upload" id="uploadBtn" disabled>Analyze File →</button>
+
+            <div class="status-box" id="statusBox"></div>
+        </div>
+    </main>
+</div>
+
+<script>
+const fileInput   = document.getElementById('logFile');
+const dropZone    = document.getElementById('dropZone');
+const fileChosen  = document.getElementById('fileChosen');
+const fileNameEl  = document.getElementById('fileName');
+const uploadBtn   = document.getElementById('uploadBtn');
+const statusBox   = document.getElementById('statusBox');
+const progressWrap= document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+
+// File selected via input
+fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) selectFile(fileInput.files[0]);
+});
+
+// Drag & drop
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+});
+
+function selectFile(file) {
+    fileNameEl.textContent = file.name + '  (' + (file.size / 1024).toFixed(1) + ' KB)';
+    fileChosen.style.display = 'block';
+    uploadBtn.disabled = false;
+    showStatus('', '');
+}
+
+uploadBtn.addEventListener('click', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    uploadBtn.disabled = true;
+    progressWrap.style.display = 'block';
+    progressBar.style.width = '20%';
+    showStatus('loading', ' Uploading and analyzing file via Rule Pipeline...');
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        progressBar.style.width = '55%';
+        const res = await fetch('/api/upload', { method: 'POST', body: formData });
+
+        // Not authenticated
+        if (res.status === 401) {
+            showStatus('err', ' Session expired. Redirecting to login...');
+            setTimeout(() => { window.location.href = '/login?next=/upload'; }, 1200);
+            return;
+        }
+
+        progressBar.style.width = '100%';
+        const data = await res.json();
+
+        if (res.ok) {
+            let msg = ' ' + data.message;
+            if (data.auto_blocked_ips && data.auto_blocked_ips.length > 0) {
+                msg += '<br> <strong>' + data.auto_blocked_ips.length + ' IP(s) auto-blocked</strong> → Threat Intel: ' + data.auto_blocked_ips.join(', ');
+            }
+            showStatus('ok', msg);
+        } else {
+            showStatus('err', ' Error: ' + (data.error || 'Unknown error'));
+        }
+    } catch (e) {
+        showStatus('err', ' Network error — could not reach server.');
+    } finally {
+        uploadBtn.disabled = false;
+        setTimeout(() => { progressBar.style.width = '0%'; progressWrap.style.display = 'none'; }, 1000);
+    }
+});
+
+function showStatus(type, html) {
+    if (!type) { statusBox.style.display = 'none'; return; }
+    statusBox.style.display = 'block';
+    statusBox.className = 'status-box ' + type;
+    statusBox.innerHTML = html;
+}
+</script>
+</body>
+</html>

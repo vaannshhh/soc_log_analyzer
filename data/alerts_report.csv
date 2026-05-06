@@ -1,0 +1,14 @@
+timestamp,ip_address,endpoint,attack_type,severity,description,suggested_action
+2026-05-01 16:13:27,192.168.0.191,Unknown Port,Unrestricted File Upload,Critical,Attempted to upload a potentially malicious file: vansh gulati (3).pdf,Investigate flow.
+2026-05-01 16:12:55,192.168.0.191,Unknown Port,Wrong password,Medium,Failed login attempt #4 from 192.168.0.191.,Investigate flow.
+2026-05-01 16:12:54,192.168.0.191,Unknown Port,XSS Attempt,High,XSS payload matched.,Investigate flow.
+2026-05-01 16:12:21,192.168.0.191,Unknown Port,Threat Intel Match,Critical,Traffic from known malicious IP (192.168.0.191).,Investigate flow.
+2026-05-01 16:12:00,192.168.0.191,Unknown Port,Sensitive Endpoint Access Attempt,High,Attempted access to critical configuration or admin paths.,Investigate flow.
+2026-05-01 16:12:00,192.168.0.191,Unknown Port,Honeypot Compromised,Critical,IP 192.168.0.191 accessed the protected honeypot portal!,Investigate flow.
+2026-05-01 16:11:59,192.168.0.191,Unknown Port,Sensitive Endpoint Access Attempt,High,Attempted access to critical configuration or admin paths.,Investigate flow.
+2026-05-01 16:11:43,192.168.0.191,Unknown Port,Sensitive Endpoint Access Attempt,High,Attempted access to critical configuration or admin paths.,Investigate flow.
+2026-05-01 16:11:43,192.168.0.191,Unknown Port,Threat Intel Match,Critical,Traffic from known malicious IP (192.168.0.191).,Investigate flow.
+2026-05-01 16:11:28,192.168.0.191,Unknown Port,Sensitive Endpoint Access Attempt,High,Attempted access to critical configuration or admin paths.,Investigate flow.
+2026-05-01 16:11:28,192.168.0.191,Unknown Port,Honeypot Compromised,Critical,IP 192.168.0.191 accessed the protected honeypot portal!,Investigate flow.
+2026-05-01 16:11:28,192.168.0.191,Unknown Port,Sensitive Endpoint Access Attempt,High,Attempted access to critical configuration or admin paths.,Investigate flow.
+2026-05-01 16:10:49,192.168.0.191,Unknown Port,Wrong password,Medium,Failed login attempt #3 from 192.168.0.191.,Investigate flow.

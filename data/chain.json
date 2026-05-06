@@ -1,0 +1,13 @@
+[
+  {
+    "index": 0,
+    "timestamp": "2026-05-04T12:09:33.880912+00:00",
+    "log_data": {
+      "event": "GENESIS_BLOCK",
+      "message": "Tamper-Evident Log Chain Initialised"
+    },
+    "previous_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "nonce": 0,
+    "hash": "560c5cd4c89f76d6ac3052e91ffe6e28cef3b3f5f3273ee3c0f228cd5526c001"
+  }
+]
