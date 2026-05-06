@@ -2,7 +2,7 @@
 
 A comprehensive Security Operations Center (SOC) Log Analyzer platform. This project is designed to ingest, parse, and analyze network flows and server logs in real-time. It features a RAG-powered AI assistant for log analysis, tamper-evident blockchain-based log storage, real-time threat intelligence, rule-based threat detection, and a web dashboard with role-based access control.
 
-## 🚀 Features
+## Features
 
 - **Real-time Threat Detection:** A rule-based engine that automatically analyzes incoming logs for anomalies, DoS attacks, and Port Scans.
 - **RAG-Powered AI Assistant:** Query your log data in natural language using Google's Gemini-2.5-Flash and ChromaDB. The AI understands the context of the ingested logs and provides targeted insights.
@@ -12,17 +12,17 @@ A comprehensive Security Operations Center (SOC) Log Analyzer platform. This pro
 - **Role-Based Access Control (RBAC):** Secure authentication system supporting `admin` and `user` roles to restrict access to sensitive endpoints and actions.
 - **Honeypot & Log Shipper Simulation:** Includes a vulnerable server simulation (`vuln_server.py`) and a log shipper agent (`log_shipper.py`) to simulate real-world log generation and ingestion.
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 - **Backend:** Python, Flask, Pandas, NumPy
 - **AI & Vector DB:** LangChain, Google Gemini API, ChromaDB
-- **Frontend:** HTML, CSS, Vanilla JavaScript, Jinja2
+- **Frontend:** HTML, CSS, Jinja2
 - **Security:** Custom cryptographic blockchain, UUID, Python threading
 
-## ⚙️ Setup and Installation
+## Setup and Installation
 
 ### Prerequisites
-- Python 3.8+
+- Python 3
 - An active Google Gemini API Key
 
 ### Installation Steps
@@ -54,7 +54,7 @@ A comprehensive Security Operations Center (SOC) Log Analyzer platform. This pro
    GEMINI_API_KEY="your_google_gemini_api_key_here"
    ```
 
-## 🚀 Running the Platform (Windows)
+## Running the Platform (Windows)
 
 The platform includes a convenient batch script to launch all services concurrently (the dashboard, the honeypot server, and the log shipper).
 
@@ -76,14 +76,14 @@ python vuln_server.py
 python log_shipper.py
 ```
 
-## 🔐 Default Credentials
+## Default Credentials
 
 Access the dashboard at `http://localhost:5000` with the following default accounts:
 
 - **Admin Account:** Username: `vansh` | Password: `admin`
 - **User Account:** Username: `user` | Password: `user`
 
-## 📂 Project Structure
+## Project Structure
 
 - `app.py`: Main Flask application handling routes, API endpoints, and platform state.
 - `start.bat`: Startup script to launch all services.
@@ -96,5 +96,4 @@ Access the dashboard at `http://localhost:5000` with the following default accou
 - `templates/` & `static/`: Frontend HTML, CSS, and JS files.
 - `data/`: Local storage for the Vector DB, uploaded files, and blockchain JSON.
 
-## 🤝 Contributing
-Contributions, issues, and feature requests are welcome! Feel free to check the issues page.
+
