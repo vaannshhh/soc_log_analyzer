@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threat Intel - SOC</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <h1 class="logo">🛡️ SOC</h1>
+            <nav>
+                <ul>
+                    <a href="/" style="text-decoration: none; color: inherit;"><li>Real-Time Dashboard</li></a>
+                    <a href="/threat-intel" style="text-decoration: none; color: inherit;"><li class="active">Threat Intel</li></a>
+                    <a href="/logs" style="text-decoration: none; color: inherit;"><li>Raw Logs Stream</li></a>
+                    <a href="/chain" style="text-decoration: none; color: inherit;"><li> Log Chain Audit</li></a>
+                    <a href="/rag" style="text-decoration: none; color: inherit;"><li> RAG (Retrieval-Augmented Generation)</li></a>
+                    <a href="/search" style="text-decoration: none; color: inherit;"><li> Search Alerts</li></a>
+                </ul>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Engine: <span class="badge alive">ONLINE</span></p>
+                <button id="clearBtn" class="btn btn-outline text-critical" style="margin-top: 10px; margin-bottom: 8px; width: 100%; border-color: var(--critical); color: var(--critical); background: transparent; cursor: pointer;">Clear Logs</button>
+                <a href="/api/report/csv" class="btn btn-outline" download style="display:block; text-align:center; text-decoration:none; margin-top:8px;"> Export Incident Report</a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-nav">
+                <h2>Threat Intelligence Center</h2>
+                <div class="user-profile">Analyst View</div>
+            </header>
+
+            {% if auto_blocked_ips %}
+            <!-- Auto-Block Alert Banner -->
+            <div style="background: linear-gradient(135deg, rgba(239,68,68,0.15) 0%, rgba(239,68,68,0.04) 100%); border: 1px solid rgba(239,68,68,0.5); border-radius: 12px; padding: 16px 22px; margin-bottom: 24px; display: flex; align-items: flex-start; gap: 16px; animation: pulse-red 2s infinite;">
+                <span style="font-size:1.6rem; flex-shrink:0;"></span>
+                <div style="flex:1;">
+                    <h4 style="color:#ef4444; margin:0 0 6px; font-size:0.95rem; text-transform:uppercase; letter-spacing:0.05em;"> Auto-Block Engine Active — {{ auto_blocked_ips|length }} IP(s) Automatically Blocked</h4>
+                    <p style="margin:0 0 10px; color:var(--text-muted); font-size:0.82rem;">The following IPs triggered <strong>Critical-severity</strong> alerts and were automatically submitted to Threat Intel. All future traffic from these IPs will be flagged immediately.</p>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                        {% for ip in auto_blocked_ips %}
+                        <span style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; padding:4px 12px; border-radius:20px; font-family:monospace; font-size:0.8rem; color:#fca5a5;">
+                             {{ ip }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <section class="upload-section glass-panel" style="padding: 24px; margin-bottom: 32px; display: flex; gap: 40px; justify-content: space-between;">
+                <div style="flex: 1;">
+                    <h3 style="margin-bottom: 8px;">Known Threat Actors (IoCs)</h3>
+                    <p style="color: var(--text-muted); font-size: 0.875rem;">This database is aggregated dynamically from your ingested logs. Block these IPs at the firewall edge to prevent secondary breaches.</p>
+                </div>
+                
+                <div style="flex: 1; border-left: 1px solid rgba(255,255,255,0.1); padding-left: 40px;">
+                    <h3 style="margin-bottom: 8px; color: var(--critical);">Threat Management</h3>
+                    <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 12px;">Manually mark an IP as a known threat to flag future traffic.</p>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" id="threatIpInput" placeholder="e.g. 192.168.1.50" style="padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.5); color: white; flex: 1;">
+                        <button onclick="addThreatIp()" style="background: var(--critical); color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;">Submit Threat IP</button>
+                    </div>
+                    <div id="threatMsg" style="margin-top: 8px; font-size: 0.85rem;"></div>
+                    
+                    <!-- Auto-Blocked IPs -->
+                    {% if auto_blocked_ips %}
+                    <div style="margin-top: 16px;">
+                        <h4 style="font-size: 0.85rem; color: #ef4444; margin-bottom: 8px;"> Auto-Blocked (Critical Alerts):</h4>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            {% for ip in auto_blocked_ips %}
+                            <span style="background: rgba(239,68,68,0.15); border: 1px solid #ef4444; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-family: monospace; display:flex; align-items:center; gap:6px;">
+                                {{ ip }}
+                                <span style="font-size:0.65rem; color:#ef4444; font-weight:700;">AUTO</span>
+                                <button onclick="removeThreatIp('{{ ip }}')" style="background: transparent; color: var(--critical); border: none; cursor: pointer; padding: 0; font-size: 1rem; line-height: 1;">&times;</button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Manually Added IPs -->
+                    <div style="margin-top: 16px;">
+                        <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px;">Active Manual Threats:</h4>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+                            {% for ip in manual_threats %}
+                                <span style="background: rgba(239, 68, 68, 0.2); border: 1px solid var(--critical); padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-family: monospace; display: flex; align-items: center; gap: 6px;">
+                                    {{ ip }}
+                                    <button onclick="removeThreatIp('{{ ip }}')" style="background: transparent; color: var(--critical); border: none; cursor: pointer; padding: 0; font-size: 1rem; line-height: 1;">&times;</button>
+                                </span>
+                            {% else %}
+                                <span style="color: var(--text-muted); font-size: 0.8rem;">None recorded.</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Table section filling the rest of the height -->
+            <section class="alerts-list glass-panel" style="flex: 1; margin-bottom: 0;">
+                <div class="table-wrapper">
+                    <table id="intelTable">
+                        <thead>
+                            <tr>
+                                <th>Malicious IP (Indicator)</th>
+                                <th>Total Attack Events</th>
+                                <th>Attack Signatures Used</th>
+                                <th>Block Status</th>
+                                <th>Recommended Policy Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for intel in intel_data %}
+                            <tr {% if intel.auto_blocked %}style="background: rgba(239,68,68,0.10);"{% elif intel.is_threat %}style="background: rgba(239, 68, 68, 0.05);"{% endif %}>
+                                <td style="font-family: monospace; font-size: 1rem; color: #f8fafc; font-weight: bold;">
+                                    {{ intel.ip }}
+                                    {% if intel.auto_blocked %}
+                                        <span style="font-size: 0.68rem; color: #ef4444; background: rgba(239,68,68,0.2); padding: 2px 7px; border-radius: 4px; margin-left: 8px; font-weight:700; letter-spacing:0.05em;"> AUTO-BLOCKED</span>
+                                    {% elif intel.is_threat %}
+                                        <span style="font-size: 0.7rem; color: var(--critical); background: rgba(239, 68, 68, 0.2); padding: 2px 6px; border-radius: 4px; margin-left: 8px;">MARKED</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ intel.count }} hits</td>
+                                <td><span style="color: var(--low)">{{ intel.types }}</span></td>
+                                <td>
+                                    {% if intel.auto_blocked %}
+                                        <span class="tag tag-Critical"> Auto-Blocked</span>
+                                    {% elif intel.is_threat %}
+                                        <span class="tag tag-Critical">Manual Block</span>
+                                    {% else %}
+                                        <span style="color:var(--text-muted); font-size:0.8rem;">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if intel.severity == 'Critical' or intel.is_threat %}
+                                        <span class="tag tag-Critical">Instant Drop / Blackhole</span>
+                                    {% elif intel.severity == 'High' %}
+                                        <span class="tag tag-High">Block at WAF</span>
+                                    {% else %}
+                                        <span class="tag tag-Medium">Rate Limit / Monitor</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 40px;">No threat actors identified yet. Wait for honeypot traffic to populate intel database!</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <script>
+        function addThreatIp() {
+            const ip = document.getElementById('threatIpInput').value;
+            const msgEl = document.getElementById('threatMsg');
+            if (!ip) return;
+            fetch('/api/threats/add', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ip: ip})
+            }).then(res => res.json()).then(data => {
+                if(data.status === 'success') {
+                    msgEl.innerText = data.message;
+                    msgEl.style.color = "var(--low)";
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    msgEl.innerText = data.error;
+                    msgEl.style.color = "var(--critical)";
+                }
+            }).catch(e => {
+                msgEl.innerText = "Network Error: Could not connect to API.";
+                msgEl.style.color = "var(--critical)";
+            });
+        }
+
+        function removeThreatIp(ip) {
+            if (!confirm(`Are you sure you want to remove ${ip} from Active Threats?`)) return;
+            const msgEl = document.getElementById('threatMsg');
+            fetch('/api/threats/remove', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ip: ip})
+            }).then(res => res.json()).then(data => {
+                if(data.status === 'success') {
+                    msgEl.innerText = data.message;
+                    msgEl.style.color = "var(--low)";
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    msgEl.innerText = data.error;
+                    msgEl.style.color = "var(--critical)";
+                }
+            }).catch(e => {
+                msgEl.innerText = "Network Error: Could not connect to API.";
+                msgEl.style.color = "var(--critical)";
+            });
+        }
+    </script>
+</body>
+</html>

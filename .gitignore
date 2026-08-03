@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+out.txt
+temp_procs.txt
+.env
+data/vector_db/
+data/chain.json

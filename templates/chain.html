@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tamper-Evident Log Chain — SOC Analyzer</title>
+    <meta name="description" content="Blockchain-backed tamper-evident log audit chain for honeypot log integrity verification">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* ── Chain-page specific styles ── */
+        :root {
+            --chain-ok:      #10b981;
+            --chain-warn:    #f59e0b;
+            --chain-bad:     #ef4444;
+            --chain-bg:      rgba(16, 185, 129, 0.08);
+            --chain-border:  rgba(16, 185, 129, 0.30);
+            --hash-color:    #a78bfa;
+        }
+
+        /* --- Tamper Alert Banner --- */
+        #tamper-banner {
+            display: none;
+            background: linear-gradient(135deg, rgba(239,68,68,0.20) 0%, rgba(239,68,68,0.05) 100%);
+            border: 1px solid #ef4444;
+            border-radius: 12px;
+            padding: 18px 24px;
+            margin-bottom: 28px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            animation: pulse-border 2s infinite;
+        }
+        #tamper-banner.hidden { display: none !important; }
+        @keyframes pulse-border {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+            50%       { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+        }
+        .tamper-icon { font-size: 2rem; flex-shrink: 0; }
+        .tamper-text h4 { color: #ef4444; margin: 0 0 4px; font-size: 1rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+        .tamper-text p  { margin: 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5; }
+
+        /* --- Stats Bar --- */
+        .chain-stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .chain-stat-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .chain-stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+        .chain-stat-card .label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+        .chain-stat-card .value { font-size: 1.4rem; font-weight: 800; color: var(--text-main); }
+        .chain-stat-card .hash-val { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--hash-color); word-break: break-all; margin-top: 4px; }
+
+        /* --- Controls --- */
+        .chain-controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .btn-verify {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #fff;
+            border: none;
+            padding: 10px 22px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+        .btn-verify:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-verify:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-reset {
+            background: transparent;
+            color: var(--chain-bad);
+            border: 1px solid var(--chain-bad);
+            padding: 10px 22px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s;
+        }
+        .btn-reset:hover { background: rgba(239,68,68,0.1); transform: translateY(-1px); }
+
+        /* Integrity result card */
+        #verify-result {
+            display: none;
+            border-radius: 12px;
+            padding: 20px 24px;
+            margin-bottom: 28px;
+            border: 1px solid;
+            animation: slideDown 0.3s ease;
+        }
+        @keyframes slideDown { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform: translateY(0); } }
+        #verify-result.ok  { background: rgba(16,185,129,0.10); border-color: #10b981; }
+        #verify-result.bad { background: rgba(239,68,68,0.10);  border-color: #ef4444; }
+        #verify-result h4  { margin: 0 0 10px; font-size: 1rem; font-weight: 700; }
+        #verify-result ul  { margin: 8px 0 0 20px; padding: 0; color: var(--text-muted); font-size: 0.85rem; }
+
+        /* --- Blockchain Visual --- */
+        .chain-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+        .block-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 24px;
+            position: relative;
+            transition: box-shadow 0.2s, border-color 0.2s;
+        }
+        .block-card:hover { box-shadow: 0 8px 28px rgba(0,0,0,0.3); }
+        .block-card.genesis  { border-color: var(--hash-color); background: rgba(167,139,250,0.06); }
+        .block-card.tampered { border-color: var(--chain-bad); background: rgba(239,68,68,0.08); animation: pulse-border 1.5s infinite; }
+
+        /* Connector arrow between blocks */
+        .block-connector {
+            width: 2px;
+            height: 28px;
+            background: linear-gradient(to bottom, var(--chain-ok), transparent);
+            margin: 0 auto;
+            position: relative;
+        }
+        .block-connector::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 50%;
+            transform: translateX(-50%);
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 8px solid var(--chain-ok);
+        }
+
+        .block-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+        .block-index  { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); }
+        .block-badge  {
+            font-size: 0.68rem; font-weight: 700; padding: 3px 10px; border-radius: 20px;
+            text-transform: uppercase; letter-spacing: 0.06em;
+        }
+        .badge-genesis  { background: rgba(167,139,250,0.2); color: #a78bfa; }
+        .badge-valid    { background: rgba(16,185,129,0.15); color: #10b981; }
+        .badge-tampered { background: rgba(239,68,68,0.2); color: #ef4444; }
+
+        .hash-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+        .hash-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); min-width: 110px; padding-top: 2px; }
+        .hash-value { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--hash-color); word-break: break-all; }
+        .hash-value.prev-hash { color: #60a5fa; }
+
+        .log-data-box {
+            background: rgba(0,0,0,0.25);
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-top: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            color: #94a3b8;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .block-ts { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 10px; }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 28px;
+            flex-wrap: wrap;
+        }
+        .page-btn {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .page-btn:hover, .page-btn.active { background: rgba(99,102,241,0.2); border-color: #6366f1; }
+        .page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        /* Loading spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Demo Tamper Panel ── */
+        .demo-panel {
+            background: linear-gradient(135deg, rgba(245,158,11,0.10) 0%, rgba(245,158,11,0.03) 100%);
+            border: 1px solid rgba(245,158,11,0.45);
+            border-radius: 14px;
+            padding: 24px 28px;
+            margin-bottom: 28px;
+        }
+        .demo-panel-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 6px;
+        }
+        .demo-panel-header h3 { margin: 0; font-size: 1rem; color: #f59e0b; }
+        .demo-badge {
+            font-size: 0.65rem; font-weight: 700; padding: 3px 10px;
+            border-radius: 20px; text-transform: uppercase; letter-spacing: 0.08em;
+            background: rgba(245,158,11,0.2); color: #f59e0b; border: 1px solid rgba(245,158,11,0.4);
+        }
+        .demo-panel-desc { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 22px; line-height: 1.6; }
+        .demo-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+        .demo-tab {
+            padding: 8px 18px; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
+            cursor: pointer; border: 1px solid var(--border); background: transparent;
+            color: var(--text-muted); transition: all 0.2s;
+        }
+        .demo-tab.active { background: rgba(245,158,11,0.18); border-color: #f59e0b; color: #f59e0b; }
+        .demo-tab:hover:not(.active) { background: rgba(255,255,255,0.05); color: var(--text-main); }
+        .demo-section { display: none; }
+        .demo-section.active { display: block; }
+        .demo-form-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 14px; }
+        .demo-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); margin-bottom: 6px; }
+        .demo-input {
+            background: rgba(0,0,0,0.35);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            padding: 10px 14px;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        .demo-input:focus { outline: none; border-color: #f59e0b; }
+        .demo-input-num { width: 120px; flex-shrink: 0; }
+        .btn-demo-action {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #000;
+            border: none;
+            padding: 10px 22px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.15s;
+            white-space: nowrap;
+        }
+        .btn-demo-action:hover { opacity: 0.88; transform: translateY(-1px); }
+        .btn-demo-action:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+        .btn-demo-delete {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: #fff;
+        }
+        .demo-result-box {
+            display: none;
+            margin-top: 16px;
+            background: rgba(0,0,0,0.30);
+            border-radius: 10px;
+            padding: 16px 18px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            line-height: 1.8;
+            animation: slideDown 0.3s ease;
+        }
+        .demo-result-box.ok  { border-left: 3px solid #10b981; }
+        .demo-result-box.bad { border-left: 3px solid #ef4444; }
+        .diff-old { color: #ef4444; }
+        .diff-new { color: #10b981; }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar glass-panel">
+        <h1 class="logo">🛡️ SOC</h1>
+        <nav>
+            <ul>
+                <li><a href="/" style="text-decoration:none;color:inherit;">Real-Time Dashboard</a></li>
+                <li><a href="/threat-intel" style="text-decoration:none;color:inherit;">Threat Intel</a></li>
+                <li><a href="/logs" style="text-decoration:none;color:inherit;">Raw Logs Stream</a></li>
+                <li class="active"><a href="/chain" style="text-decoration:none;color:inherit;"> Log Chain Audit</a></li>
+                <li><a href="/rag" style="text-decoration:none;color:inherit;"> RAG (Retrieval-Augmented Generation)</a></li>
+                <li><a href="/search" style="text-decoration:none;color:inherit;"> Search Alerts</a></li>
+            </ul>
+        </nav>
+        <div class="sidebar-footer">
+            <p>Engine: <span class="badge alive">ONLINE</span></p>
+            <button id="clearBtn" class="btn btn-outline text-critical" style="margin-top: 10px; margin-bottom: 8px; width: 100%; border-color: var(--critical); color: var(--critical); background: transparent; cursor: pointer; display: block;">Clear Logs</button>
+            <a href="/api/report/csv" class="btn btn-outline" download> Export Incident Report</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <header class="top-nav">
+            <h2> Tamper-Evident Log Chain</h2>
+            <div class="user-profile">Blockchain Audit View</div>
+        </header>
+
+        <!-- Tamper Alert Banner -->
+        <div id="tamper-banner" class="hidden">
+            <span class="tamper-icon"></span>
+            <div class="tamper-text">
+                <h4> CRITICAL — LOG CHAIN INTEGRITY VIOLATION DETECTED</h4>
+                <p id="tamper-details">One or more blocks in the honeypot log chain have been tampered with or deleted. Immediate investigation required. Run a full integrity audit below.</p>
+            </div>
+        </div>
+
+        <!-- Chain Stats Bar -->
+        <div class="chain-stats-bar" id="chain-stats-bar">
+            <div class="chain-stat-card">
+                <div class="label">Total Blocks</div>
+                <div class="value" id="stat-total-blocks">{{ stats.total_blocks }}</div>
+            </div>
+            <div class="chain-stat-card">
+                <div class="label">Latest Block Index</div>
+                <div class="value" id="stat-latest-index">{{ stats.latest_index }}</div>
+            </div>
+            <div class="chain-stat-card">
+                <div class="label">Genesis Hash (anchor)</div>
+                <div class="hash-val" id="stat-genesis-hash">{{ stats.genesis_hash }}</div>
+            </div>
+            <div class="chain-stat-card">
+                <div class="label">Latest Block Hash</div>
+                <div class="hash-val" id="stat-latest-hash">{{ stats.latest_hash }}</div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="chain-controls">
+            <button class="btn-verify" id="verifyBtn" onclick="runVerification()"> Run Integrity Audit</button>
+            <button class="btn-reset" id="resetBtn" onclick="confirmReset()"> Reset Chain (New Genesis)</button>
+            <span id="verify-status" style="font-size:0.8rem;color:var(--text-muted);"></span>
+        </div>
+
+        <!-- Verification Result Card -->
+        <div id="verify-result"></div>
+
+        <!-- DEMO TAMPER PANEL -->
+        <div class="demo-panel">
+            <div class="demo-panel-header">
+                <span style="font-size:1.4rem;"></span>
+                <h3>Demo: Tamper Simulation</h3>
+                <span class="demo-badge">FOR DEMO ONLY</span>
+            </div>
+
+            <!-- Tabs -->
+            <div class="demo-tabs">
+                <button class="demo-tab active" id="tab-edit" onclick="switchTab('edit')"> Edit Block Content</button>
+                <button class="demo-tab"         id="tab-del"  onclick="switchTab('delete')"> Delete Block</button>
+            </div>
+
+            <!-- Edit Tab -->
+            <div class="demo-section active" id="section-edit">
+                <div class="demo-form-row">
+                    <div style="flex-shrink:0;">
+                        <div class="demo-label">Block Index</div>
+                        <input type="number" id="edit-block-idx" class="demo-input demo-input-num" placeholder="e.g. 1" min="1">
+                    </div>
+                    <div style="flex:1; min-width: 260px;">
+                        <div class="demo-label">New Log Content (replaces raw_log field)</div>
+                        <input type="text" id="edit-new-content" class="demo-input"
+                            placeholder="e.g. ATTACKER INJECTED THIS LOG — covering tracks">
+                    </div>
+                </div>
+                <button class="btn-demo-action" id="editBtn" onclick="demoEdit()"> Silently Overwrite Block</button>
+                <div class="demo-result-box" id="edit-result"></div>
+            </div>
+
+            <!-- Delete Tab -->
+            <div class="demo-section" id="section-delete">
+                <div class="demo-form-row">
+                    <div style="flex-shrink:0;">
+                        <div class="demo-label">Block Index to Delete</div>
+                        <input type="number" id="del-block-idx" class="demo-input demo-input-num" placeholder="e.g. 2" min="1">
+                    </div>
+                    <div style="flex:1; display:flex; align-items:flex-end;">
+                        <button class="btn-demo-action btn-demo-delete" id="delBtn" onclick="demoDelete()"> Delete Block from Chain</button>
+                    </div>
+                </div>
+                <div class="demo-result-box" id="del-result"></div>
+            </div>
+        </div>
+
+        <!-- Block List -->
+        <div class="glass-panel" style="padding: 24px;">
+            <h3 style="margin-bottom: 20px;">Block Explorer <span style="font-size:0.75rem;color:var(--text-muted);font-weight:400;" id="page-indicator">(newest first)</span></h3>
+            <div class="chain-wrapper" id="chain-container">
+                <div style="color:var(--text-muted);text-align:center;padding:40px;">Loading chain…</div>
+            </div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </main>
+</div>
+
+<script>
+let currentPage = 1;
+const perPage = 10;
+
+// ─── Demo Tab Switcher ───────────────────────────────────────────────────────
+function switchTab(tab) {
+    document.getElementById('section-edit').classList.toggle('active', tab === 'edit');
+    document.getElementById('section-delete').classList.toggle('active', tab === 'delete');
+    document.getElementById('tab-edit').classList.toggle('active', tab === 'edit');
+    document.getElementById('tab-del').classList.toggle('active', tab === 'delete');
+}
+
+// ─── Demo: Edit Block ────────────────────────────────────────────────────────
+async function demoEdit() {
+    const blockIndex  = parseInt(document.getElementById('edit-block-idx').value);
+    const newContent  = document.getElementById('edit-new-content').value.trim();
+    const resultBox   = document.getElementById('edit-result');
+    const btn         = document.getElementById('editBtn');
+
+    if (isNaN(blockIndex) || blockIndex < 0) {
+        showDemoResult(resultBox, 'bad', ' Please enter a valid block index (≥ 1).');
+        return;
+    }
+    if (!newContent) {
+        showDemoResult(resultBox, 'bad', ' New content cannot be empty.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Overwriting…';
+
+    try {
+        const res = await fetch('/api/chain/demo/edit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ block_index: blockIndex, new_content: newContent })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+            showDemoResult(resultBox, 'ok',
+                ` Block #${blockIndex} silently overwritten.\n` +
+                `<span class="diff-old">- OLD: ${escapeHtml(data.old_content)}</span>\n` +
+                `<span class="diff-new">+ NEW: ${escapeHtml(data.new_content)}</span>\n\n` +
+                `Hash was NOT updated. Click <strong> Run Integrity Audit</strong> above to detect this tampering.`);
+            // Auto-trigger audit
+            await loadChain(currentPage);
+            await runVerification();
+        } else {
+            showDemoResult(resultBox, 'bad', ` Error: ${escapeHtml(data.error)}`);
+        }
+    } catch(e) {
+        showDemoResult(resultBox, 'bad', ' Network error communicating with server.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = ' Silently Overwrite Block';
+    }
+}
+
+// ─── Demo: Delete Block ──────────────────────────────────────────────────────
+async function demoDelete() {
+    const blockIndex = parseInt(document.getElementById('del-block-idx').value);
+    const resultBox  = document.getElementById('del-result');
+    const btn        = document.getElementById('delBtn');
+
+    if (isNaN(blockIndex) || blockIndex < 1) {
+        showDemoResult(resultBox, 'bad', ' Please enter a valid block index (≥ 1). Genesis block (0) cannot be deleted.');
+        return;
+    }
+
+    if (!confirm(` Delete Block #${blockIndex} from the chain?\n\nThis will permanently break the chain linkage.`)) return;
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Deleting…';
+
+    try {
+        const res = await fetch('/api/chain/demo/delete', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ block_index: blockIndex })
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+            showDemoResult(resultBox, 'ok',
+                ` Block #${blockIndex} deleted from chain.\n` +
+                `Remaining blocks: ${data.remaining_blocks}\n\n` +
+                `Chain linkage is now broken. Click <strong> Run Integrity Audit</strong> above to detect this.`);
+            await loadChain(currentPage);
+            await runVerification();
+        } else {
+            showDemoResult(resultBox, 'bad', ` Error: ${escapeHtml(data.error)}`);
+        }
+    } catch(e) {
+        showDemoResult(resultBox, 'bad', ' Network error communicating with server.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = ' Delete Block from Chain';
+    }
+}
+
+function showDemoResult(box, type, html) {
+    box.style.display  = 'block';
+    box.className      = `demo-result-box ${type}`;
+    box.innerHTML      = html;
+}
+
+// ─── Load Chain Blocks ───────────────────────────────────────────────────────
+async function loadChain(page = 1) {
+    currentPage = page;
+    const container = document.getElementById('chain-container');
+    container.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px;"><span class="spinner"></span> Loading blocks…</div>';
+
+    try {
+        const res = await fetch(`/api/chain?page=${page}&per_page=${perPage}`);
+        const data = await res.json();
+        renderChain(data.chain);
+        renderPagination(data.total_pages, page);
+        updateStatsBar(data.stats);
+    } catch(e) {
+        container.innerHTML = '<div style="color:var(--chain-bad);text-align:center;padding:40px;">Failed to load chain data.</div>';
+    }
+}
+
+function updateStatsBar(stats) {
+    document.getElementById('stat-total-blocks').textContent = stats.total_blocks;
+    document.getElementById('stat-latest-index').textContent = stats.latest_index;
+    document.getElementById('stat-genesis-hash').textContent = stats.genesis_hash || '—';
+    document.getElementById('stat-latest-hash').textContent  = stats.latest_hash  || '—';
+}
+
+function renderChain(blocks) {
+    const container = document.getElementById('chain-container');
+    if (!blocks || blocks.length === 0) {
+        container.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px;">No blocks found in chain.</div>';
+        return;
+    }
+
+    container.innerHTML = '';
+    blocks.forEach((block, i) => {
+        const isGenesis  = block.index === 0;
+        const isTampered = block._tampered || false; // set by verify pass if needed
+
+        // Connector (between blocks)
+        if (i > 0) {
+            const conn = document.createElement('div');
+            conn.className = 'block-connector';
+            container.appendChild(conn);
+        }
+
+        const card = document.createElement('div');
+        card.className = 'block-card' + (isGenesis ? ' genesis' : '') + (isTampered ? ' tampered' : '');
+        card.id = `block-${block.index}`;
+
+        const badgeClass = isGenesis ? 'badge-genesis' : 'badge-valid';
+        const badgeText  = isGenesis ? ' Genesis' : `Block #${block.index}`;
+
+        const logPreview = JSON.stringify(block.log_data, null, 2);
+
+        card.innerHTML = `
+            <div class="block-header">
+                <span class="block-index">Index: ${block.index}</span>
+                <span class="block-badge ${badgeClass}">${badgeText}</span>
+            </div>
+            <div class="block-ts"> ${block.timestamp}</div>
+            <div class="hash-row">
+                <span class="hash-label">This Hash</span>
+                <span class="hash-value">${block.hash}</span>
+            </div>
+            <div class="hash-row">
+                <span class="hash-label">Prev Hash</span>
+                <span class="hash-value prev-hash">${block.previous_hash}</span>
+            </div>
+            <div class="log-data-box">${escapeHtml(logPreview)}</div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function renderPagination(totalPages, activePage) {
+    const pag = document.getElementById('pagination');
+    pag.innerHTML = '';
+    if (totalPages <= 1) return;
+
+    const addBtn = (label, page, disabled, active) => {
+        const btn = document.createElement('button');
+        btn.className = 'page-btn' + (active ? ' active' : '');
+        btn.textContent = label;
+        btn.disabled = disabled;
+        btn.onclick = () => loadChain(page);
+        pag.appendChild(btn);
+    };
+
+    addBtn('← Prev', activePage - 1, activePage <= 1, false);
+    for (let p = 1; p <= totalPages; p++) {
+        addBtn(String(p), p, false, p === activePage);
+    }
+    addBtn('Next →', activePage + 1, activePage >= totalPages, false);
+}
+
+// ─── Integrity Verification ──────────────────────────────────────────────────
+async function runVerification() {
+    const btn = document.getElementById('verifyBtn');
+    const status = document.getElementById('verify-status');
+    const resultDiv = document.getElementById('verify-result');
+    const banner = document.getElementById('tamper-banner');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Auditing…';
+    status.textContent = '';
+    resultDiv.style.display = 'none';
+
+    try {
+        const res = await fetch('/api/chain/verify');
+        const report = await res.json();
+
+        resultDiv.style.display = 'block';
+        if (report.valid) {
+            resultDiv.className = 'ok';
+            resultDiv.innerHTML = `
+                <h4 style="color:#10b981;"> Chain Integrity: VALID</h4>
+                <p style="color:var(--text-muted);font-size:0.85rem;">
+                    All <strong>${report.total_blocks}</strong> blocks verified successfully.
+                    No tampering or deletions detected. Audit completed at <em>${report.checked_at}</em>.
+                </p>`;
+            banner.classList.add('hidden');
+        } else {
+            resultDiv.className = 'bad';
+            const violationItems = report.violations.map(v => `<li>${escapeHtml(v)}</li>`).join('');
+            resultDiv.innerHTML = `
+                <h4 style="color:#ef4444;"> Chain Integrity: COMPROMISED</h4>
+                <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:8px;">
+                    <strong>${report.tampered_blocks.length}</strong> tampered block(s) detected at indices: 
+                    <strong>${report.tampered_blocks.join(', ')}</strong>
+                </p>
+                <ul>${violationItems}</ul>
+                <p style="color:var(--text-muted);font-size:0.8rem;margin-top:10px;">Checked at: ${report.checked_at}</p>`;
+            // Show persistent banner
+            document.getElementById('tamper-details').textContent =
+                `${report.tampered_blocks.length} tampered block(s) detected at indices [${report.tampered_blocks.join(', ')}]. Log integrity cannot be trusted. Immediate forensic investigation required.`;
+            banner.classList.remove('hidden');
+
+            // Highlight tampered blocks if on the current page
+            report.tampered_blocks.forEach(idx => {
+                const blockEl = document.getElementById(`block-${idx}`);
+                if (blockEl) {
+                    blockEl.classList.add('tampered');
+                    const badge = blockEl.querySelector('.block-badge');
+                    if (badge) { badge.className = 'block-badge badge-tampered'; badge.textContent = ' TAMPERED'; }
+                }
+            });
+        }
+
+        status.textContent = `Last audited: ${new Date().toLocaleTimeString()}`;
+    } catch(e) {
+        status.textContent = 'Audit failed — server error.';
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = ' Run Integrity Audit';
+    }
+}
+
+// ─── Reset Chain ─────────────────────────────────────────────────────────────
+async function confirmReset() {
+    if (!confirm(' This will permanently wipe the entire log chain and create a fresh genesis block.\n\nAll blockchain evidence will be lost. Are you absolutely sure?')) return;
+
+    const btn = document.getElementById('resetBtn');
+    btn.disabled = true;
+    btn.textContent = 'Resetting…';
+
+    try {
+        const res = await fetch('/api/chain/reset', { method: 'POST' });
+        const data = await res.json();
+        document.getElementById('verify-result').style.display = 'none';
+        document.getElementById('tamper-banner').classList.add('hidden');
+        await loadChain(1);
+        alert(` Chain reset. New genesis block created.\nGenesis Hash: ${data.genesis_hash}`);
+    } catch(e) {
+        alert('Reset failed — server error.');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = ' Reset Chain (New Genesis)';
+    }
+}
+
+// ─── Utilities ───────────────────────────────────────────────────────────────
+function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Initial load
+loadChain(1);
+
+// Auto-refresh every 30 seconds
+setInterval(() => loadChain(currentPage), 30000);
+</script>
+</body>
+</html>

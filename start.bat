@@ -1,0 +1,19 @@
+@echo off
+echo Starting SOC Platform...
+
+echo Starting SOC Dashboard (app.py)...
+start "SOC Dashboard" cmd /k ".\venv\Scripts\python.exe app.py"
+
+echo Starting Vulnerable Server / Honeypot...
+start "Honeypot Server" cmd /k ".\venv\Scripts\python.exe vuln_server.py"
+
+echo Starting Active Port Scan Detector...
+start "Scan Detector" cmd /k ".\venv\Scripts\python.exe scan_detector.py"
+
+echo Waiting 5 seconds for services to initialize logs...
+timeout /t 5 /nobreak >nul
+
+echo Starting Alert Log Shipper Agent...
+start "Log Shipper" cmd /k ".\venv\Scripts\python.exe log_shipper.py"
+
+echo All services launched in new terminal windows!
